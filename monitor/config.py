@@ -50,6 +50,9 @@ class Settings:
     alert_to: list[str] = field(default_factory=lambda: _list("ALERT_TO") or ["dev-team@example.com"])
     outbox_dir: str = os.getenv("OUTBOX_DIR", "outbox")
 
+    # optional chat alert (stretch goal): Slack or Microsoft Teams incoming webhook
+    webhook_url: str = os.getenv("WEBHOOK_URL", "")
+
     # web login
     secret_key: str = os.getenv("SECRET_KEY", "change-me-in-env")
     admin_username: str = os.getenv("ADMIN_USERNAME", "admin")

@@ -114,21 +114,25 @@ def deliver(content: EmailContent, cfg: Settings = settings) -> tuple[str, bool,
         return "file", False, str(exc)
 
 
-async def send_alert(
-    session: Session, api: MonitoredApi, incident: Incident, alert_type: str, cfg: Settings = settings
-) -> AlertLog:
-    content = build_down_email(api, incident) if alert_type == "DOWN" else build_recovery_email(api, incident)
-    channel, ok, error = await asyncio.to_thread(deliver, content, cfg)
+async def deliver_webhook(content: EmailContent, url: str) -> tuple[bool, str | None]:
+    """Post the alert to a Slack or Microsoft Teams incoming webhook.
+    Both accept a JSON body of the form {"text": "..."}."""
+    import httpx
+
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            r = await client.post(url, json={"text": f"*{content.subject}*\n{content.body}"})
+        if r.status_code >= 400:
+            return False, f"Webhook returned HTTP {r.status_code}: {r.text[:200]}"
+        return True, None
+    except httpx.HTTPError as exc:
+        return False, f"{type(exc).__name__}: {exc}"
+
+
+def _log_entry(session, api, incident, alert_type, content, recipients, channel, ok, error) -> AlertLog:
     entry = AlertLog(
-        api_id=api.id,
-        incident_id=incident.id,
-        alert_type=alert_type,
-        recipients=", ".join(cfg.alert_to),
-        subject=content.subject,
-        body=content.body,
-        channel=channel,
-        success=ok,
-        error=error,
+        api_id=api.id, incident_id=incident.id, alert_type=alert_type, recipients=recipients,
+        subject=content.subject, body=content.body, channel=channel, success=ok, error=error,
     )
     session.add(entry)
     session.commit()
@@ -136,4 +140,16 @@ async def send_alert(
         log.info("Alert sent via %s: %s", channel, content.subject)
     else:
         log.error("Alert FAILED via %s: %s (%s)", channel, content.subject, error)
+    return entry
+
+
+async def send_alert(
+    session: Session, api: MonitoredApi, incident: Incident, alert_type: str, cfg: Settings = settings
+) -> AlertLog:
+    content = build_down_email(api, incident) if alert_type == "DOWN" else build_recovery_email(api, incident)
+    channel, ok, error = await asyncio.to_thread(deliver, content, cfg)
+    entry = _log_entry(session, api, incident, alert_type, content, ", ".join(cfg.alert_to), channel, ok, error)
+    if cfg.webhook_url:
+        w_ok, w_error = await deliver_webhook(content, cfg.webhook_url)
+        _log_entry(session, api, incident, alert_type, content, "webhook", "webhook", w_ok, w_error)
     return entry
