@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ api.name }} history · API Monitor{% endblock %}
+{% block head %}<script src="/static/chart.umd.js"></script>{% endblock %}
+{% block content %}
+<h1>{{ api.name }} <span class="badge {{ api.display_status }}">{{ api.display_status }}</span></h1>
+<p class="muted">{{ api.method }} {{ api.url }} · expects {{ api.expected_status }} · timeout {{ api.timeout_seconds }}s ·
+  every {{ api.interval_seconds | duration }} · slow above {{ api.slow_threshold_ms }} ms</p>
+<p>
+  <form class="inline" method="post" action="/apis/{{ api.id }}/check"><button class="btn">Check now</button></form>
+  <a class="btn" href="/apis/{{ api.id }}/edit">Edit</a>
+  <a class="btn" href="/reports?api_id={{ api.id }}">Report</a>
+  &nbsp; Show last:
+  {% for h, label in [(1,"1 h"),(6,"6 h"),(24,"24 h"),(168,"7 days")] %}
+    <a class="btn" {{ 'style=font-weight:700' if hours == h }} href="?hours={{ h }}">{{ label }}</a>
+  {% endfor %}
+</p>
+
+<div class="stats">
+  <div class="stat"><span class="muted">Checks</span><b>{{ total }}</b></div>
+  <div class="stat"><span class="muted">Uptime</span><b>{{ "%.2f%%"|format(uptime) if uptime is not none else "—" }}</b></div>
+  <div class="stat"><span class="muted">Last status</span><b>{{ api.last_status_code if api.last_status_code is not none else "—" }}</b></div>
+  <div class="stat"><span class="muted">Last response</span><b>{{ "%.0f ms"|format(api.last_response_ms) if api.last_response_ms is not none else "—" }}</b></div>
+</div>
+
+<div class="card"><canvas id="chart" height="90"></canvas>
+  <p class="muted">Response time per check. Green = UP, amber = SLOW, red = DOWN (gaps are checks with no response). Dashed line = slow limit.</p></div>
+
+<h2>Incidents</h2>
+{% if incidents %}
+<table>
+  <tr><th>Started</th><th>Detected (alert sent)</th><th>Recovered</th><th>Downtime</th><th>Cause</th></tr>
+  {% for i in incidents %}
+  <tr><td>{{ i.started_at | local }}</td><td>{{ i.detected_at | local }}</td>
+      <td>{{ i.resolved_at | local if i.resolved_at else "still down" }}</td>
+      <td>{{ ((i.resolved_at or now) - i.started_at) | duration }}</td>
+      <td>{{ i.status_code or "" }} {{ i.error or "" }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="muted">No incidents recorded.</p>{% endif %}
+
+<h2>Recent checks</h2>
+<table>
+  <tr><th>Time</th><th>Result</th><th class="num">HTTP status</th><th class="num">Response time</th><th>Type</th><th>Details</th></tr>
+  {% for c in checks %}
+  <tr><td>{{ c.checked_at | local }}</td><td><span class="badge {{ c.result }}">{{ c.result }}</span></td>
+      <td class="num">{{ c.status_code if c.status_code is not none else "—" }}</td>
+      <td class="num">{{ "%.0f ms"|format(c.response_ms) if c.response_ms is not none else "—" }}</td>
+      <td class="muted">{{ "manual" if c.manual else "scheduled" }}</td>
+      <td class="muted">{{ c.error or "" }}</td></tr>
+  {% else %}
+  <tr><td colspan="6" class="muted">No checks in this period.</td></tr>
+  {% endfor %}
+</table>
+
+<script>
+const d = {{ chart | safe }};
+if (window.Chart) {
+  new Chart(document.getElementById('chart'), {
+    type: 'line',
+    data: { labels: d.labels, datasets: [
+      { label: 'Response time (ms)', data: d.values, borderColor: '#0969da', borderWidth: 1.5, tension: 0.2,
+        pointBackgroundColor: d.colors, pointBorderColor: d.colors, pointRadius: 3, spanGaps: false },
+      { label: 'Slow limit', data: d.labels.map(() => d.threshold), borderColor: '#9a6700', borderDash: [6, 4],
+        borderWidth: 1, pointRadius: 0 }
+    ]},
+    options: { animation: false, scales: { y: { beginAtZero: true, title: { display: true, text: 'ms' } },
+                                            x: { ticks: { maxTicksLimit: 12 } } } }
+  });
+}
+</script>
+{% endblock %}

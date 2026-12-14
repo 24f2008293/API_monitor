@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ "Edit " ~ api.name if api else "Add API" }} · API Monitor{% endblock %}
+{% block content %}
+<h1>{{ "Edit " ~ api.name if api else "Register an API" }}</h1>
+{% if errors %}
+<div class="errors"><b>Please fix the following:</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+{% endif %}
+<form method="post" class="card" action="{{ '/apis/%d/edit'|format(api.id) if api else '/apis/new' }}">
+  <div class="grid">
+    <div><label for="name">Name</label>
+      <input type="text" id="name" name="name" value="{{ values.name }}" placeholder="Payments" required maxlength="100"></div>
+    <div><label for="url">URL</label>
+      <input type="text" id="url" name="url" value="{{ values.url }}" placeholder="http://127.0.0.1:8001/api/payments" required></div>
+  </div>
+  <div class="grid">
+    <div><label for="method">Method</label>
+      <select id="method" name="method">
+        {% for m in methods %}<option {{ "selected" if values.method == m }}>{{ m }}</option>{% endfor %}
+      </select></div>
+    <div><label for="expected_status">Expected status code</label>
+      <input type="number" id="expected_status" name="expected_status" value="{{ values.expected_status }}" min="100" max="599"></div>
+    <div><label for="timeout_seconds">Timeout (seconds)</label>
+      <input type="number" id="timeout_seconds" name="timeout_seconds" value="{{ values.timeout_seconds }}" step="0.5" min="0.5" max="60"></div>
+    <div><label for="interval_seconds">Check interval (seconds)</label>
+      <input type="number" id="interval_seconds" name="interval_seconds" value="{{ values.interval_seconds }}" min="10"></div>
+    <div><label for="slow_threshold_ms">Slow limit (ms)</label>
+      <input type="number" id="slow_threshold_ms" name="slow_threshold_ms" value="{{ values.slow_threshold_ms }}" min="1"></div>
+  </div>
+  <label><input type="checkbox" name="enabled" {{ "checked" if values.enabled in (True, "on", "true") }}> Enabled</label>
+
+  <details style="margin-top:12px" {{ "open" if values.headers_json or values.expected_json_field }}>
+    <summary class="muted">Advanced: headers and response content check</summary>
+    <label for="headers_json">Request headers (JSON object)</label>
+    <textarea id="headers_json" name="headers_json" rows="2" placeholder='{"Authorization": "Bearer my-token"}'>{{ values.headers_json or "" }}</textarea>
+    <label for="expected_json_field">Required JSON field in response (dot notation)</label>
+    <input type="text" id="expected_json_field" name="expected_json_field" value="{{ values.expected_json_field or '' }}" placeholder="status">
+  </details>
+
+  <p style="margin-top:18px">
+    <button class="btn primary" type="submit">{{ "Save changes" if api else "Register API" }}</button>
+    <a class="btn" href="/">Cancel</a>
+  </p>
+  <p class="muted">Use safe requests only (GET / HEAD or a health-check endpoint) so monitoring never creates orders or payments.</p>
+</form>
+{% endblock %}

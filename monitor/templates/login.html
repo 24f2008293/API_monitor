@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Log in · API Monitor{% endblock %}
+{% block content %}
+<div class="card" style="max-width:380px;margin:80px auto">
+  <h1>API Monitor</h1>
+  {% if error %}<div class="errors">{{ error }}</div>{% endif %}
+  <form method="post" action="/login">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label for="username">Username</label>
+    <input type="text" id="username" name="username" autofocus required>
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" required>
+    <p><button class="btn primary" type="submit">Log in</button></p>
+  </form>
+</div>
+{% endblock %}

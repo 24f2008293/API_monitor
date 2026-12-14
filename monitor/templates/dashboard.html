@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · API Monitor{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="15">{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<div class="stats">
+  <div class="stat"><span class="muted">Up</span><b style="color:var(--up)">{{ counts.UP }}</b></div>
+  <div class="stat"><span class="muted">Slow</span><b style="color:var(--slow)">{{ counts.SLOW }}</b></div>
+  <div class="stat"><span class="muted">Failing</span><b style="color:var(--fail)">{{ counts.FAILING }}</b></div>
+  <div class="stat"><span class="muted">Down</span><b style="color:var(--down)">{{ counts.DOWN }}</b></div>
+  <div class="stat"><span class="muted">Disabled</span><b style="color:var(--off)">{{ counts.DISABLED }}</b></div>
+</div>
+
+{% if not apis %}
+<div class="card">No APIs registered yet. <a href="/apis/new">Add your first API</a>.</div>
+{% else %}
+<table>
+  <tr>
+    <th>API</th><th>Status</th><th class="num">HTTP status</th><th class="num">Response time</th>
+    <th>Last checked</th><th>Next check</th><th>Details</th><th></th>
+  </tr>
+  {% for a in apis %}
+  <tr>
+    <td><a href="/apis/{{ a.id }}"><b>{{ a.name }}</b></a><br>
+        <span class="muted">{{ a.method }} {{ a.url }} · every {{ a.interval_seconds | duration }}</span></td>
+    <td><span class="badge {{ a.display_status }}">{{ a.display_status }}</span>
+        {% if a.display_status == "FAILING" %}<br><span class="muted">{{ a.consecutive_failures }}/{{ threshold }} failures</span>{% endif %}</td>
+    <td class="num">{{ a.last_status_code if a.last_status_code is not none else "—" }}</td>
+    <td class="num">{{ "%.0f ms"|format(a.last_response_ms) if a.last_response_ms is not none else "—" }}</td>
+    <td>{{ a.last_checked_at | local }}</td>
+    <td class="muted">{{ next_runs[a.id].strftime("%I:%M:%S %p") if next_runs[a.id] else "—" }}</td>
+    <td class="muted" style="max-width:260px">{{ a.last_error or "" }}</td>
+    <td class="actions">
+      <form class="inline" method="post" action="/apis/{{ a.id }}/check"><button class="btn">Check now</button></form>
+      <a class="btn" href="/apis/{{ a.id }}/edit">Edit</a>
+      <form class="inline" method="post" action="/apis/{{ a.id }}/toggle">
+        <button class="btn">{{ "Disable" if a.enabled else "Enable" }}</button></form>
+      <form class="inline" method="post" action="/apis/{{ a.id }}/delete"
+            onsubmit="return confirm('Delete {{ a.name }} and all its history?')">
+        <button class="btn danger">Delete</button></form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+<p class="muted">Page refreshes every 15 seconds. An API is marked DOWN and alerted after {{ threshold }} failed checks in a row.</p>
+{% endif %}
+{% endblock %}

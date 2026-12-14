@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}API Monitor{% endblock %}</title>
+{% block head %}{% endblock %}
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1f2328; --muted:#656d76; --line:#d0d7de;
+          --up:#1a7f37; --slow:#9a6700; --down:#cf222e; --fail:#bc4c00; --off:#6e7781; --accent:#0969da; }
+  * { box-sizing:border-box }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text) }
+  header { background:#24292f; color:#fff; padding:0 24px; display:flex; align-items:center; gap:24px; height:56px }
+  header .brand { font-weight:600; font-size:17px }
+  header nav a { color:#d0d7de; text-decoration:none; margin-right:18px }
+  header nav a:hover { color:#fff }
+  header .who { margin-left:auto; color:#d0d7de; font-size:14px }
+  header .who a { color:#fff; margin-left:10px }
+  main { max-width:1200px; margin:24px auto; padding:0 24px }
+  h1 { font-size:24px; margin:0 0 16px }
+  h2 { font-size:18px; margin:28px 0 10px }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px }
+  table { width:100%; border-collapse:collapse; background:var(--card) }
+  th, td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle }
+  th { font-size:13px; color:var(--muted); font-weight:600; background:#f6f8fa }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums }
+  .badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:700; color:#fff }
+  .UP { background:var(--up) } .SLOW { background:var(--slow) } .DOWN { background:var(--down) }
+  .FAILING { background:var(--fail) } .DISABLED, .UNKNOWN { background:var(--off) }
+  .RECOVERY { background:var(--up) }
+  a { color:var(--accent) }
+  .btn { display:inline-block; padding:5px 11px; border:1px solid var(--line); border-radius:6px; background:#f6f8fa;
+         color:var(--text); text-decoration:none; font-size:13px; cursor:pointer; font-family:inherit }
+  .btn:hover { background:#eef1f4 }
+  .btn.primary { background:#1f883d; border-color:#1a7f37; color:#fff }
+  .btn.danger { color:var(--down) }
+  form.inline { display:inline }
+  .flash { padding:10px 14px; border-radius:6px; margin-bottom:12px; border:1px solid }
+  .flash.ok { background:#dafbe1; border-color:#aceebb } .flash.warn { background:#fff8c5; border-color:#eac54f }
+  .flash.error { background:#ffebe9; border-color:#ffcecb }
+  .muted { color:var(--muted); font-size:13px }
+  .stats { display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 16px; min-width:110px }
+  .stat b { display:block; font-size:22px }
+  label { display:block; font-weight:600; font-size:13px; margin:12px 0 4px }
+  input[type=text], input[type=number], input[type=password], input[type=date], select, textarea {
+    width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:6px; font:inherit; background:#fff }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:0 16px }
+  .errors { background:#ffebe9; border:1px solid #ffcecb; border-radius:6px; padding:8px 14px }
+  .err { color:var(--down) }
+  .actions { white-space:nowrap }
+</style>
+</head>
+<body>
+{% if user %}
+<header>
+  <span class="brand">API Monitor</span>
+  <nav>
+    <a href="/">Dashboard</a>
+    <a href="/apis/new">Add API</a>
+    <a href="/reports">Reports</a>
+    <a href="/alerts">Alert log</a>
+  </nav>
+  <span class="who">{{ user }} <a href="/logout">Log out</a></span>
+</header>
+{% endif %}
+<main>
+  {% for f in flashes %}<div class="flash {{ f.kind }}">{{ f.msg }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

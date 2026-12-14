@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Alert log · API Monitor{% endblock %}
+{% block content %}
+<h1>Alert log</h1>
+<p class="muted">Every alert the system attempted to send. Email mode: <b>{{ email_mode }}</b>
+  {% if email_mode == "file" %}(emails are written as .eml files in the outbox folder){% endif %}.</p>
+<table>
+  <tr><th>Sent</th><th>Type</th><th>API</th><th>Subject</th><th>To</th><th>Delivery</th><th></th></tr>
+  {% for a in alerts %}
+  <tr>
+    <td>{{ a.sent_at | local }}</td>
+    <td><span class="badge {{ 'DOWN' if a.alert_type == 'DOWN' else 'RECOVERY' }}">{{ a.alert_type }}</span></td>
+    <td>{{ a.api.name if a.api else "—" }}</td>
+    <td>{{ a.subject }}</td>
+    <td class="muted">{{ a.recipients }}</td>
+    <td>{% if a.success %}✓ {{ a.channel }}{% else %}<span class="err">✗ {{ a.channel }}: {{ a.error }}</span>{% endif %}</td>
+    <td><details><summary class="muted">Body</summary><pre style="white-space:pre-wrap;font-size:13px">{{ a.body }}</pre></details></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="muted">No alerts sent yet.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}
