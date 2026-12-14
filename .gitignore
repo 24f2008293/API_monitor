@@ -1,0 +1,16 @@
+# secrets - never commit
+.env
+
+# runtime data
+*.db
+*.db-journal
+dummy_apis/sim_state.json
+dummy_apis/*.tmp
+outbox/
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
