@@ -1,0 +1,7 @@
+.git
+.env
+*.db
+outbox/
+__pycache__/
+.pytest_cache/
+dummy_apis/sim_state.json
