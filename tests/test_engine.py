@@ -244,3 +244,61 @@ def test_default_recipients_when_api_has_none(session_factory, cfg):
     check(api_id, fake, cfg, session_factory)
     with session_factory() as s:
         assert s.query(AlertLog).one().recipients == "dev@example.com"
+
+
+def _age_incident(session_factory, minutes):
+    """Pretend the DOWN alert was sent `minutes` ago."""
+    from datetime import timedelta
+    with session_factory() as s:
+        inc = s.query(Incident).one()
+        inc.detected_at -= timedelta(minutes=minutes)
+        inc.started_at -= timedelta(minutes=minutes)
+        s.commit()
+
+
+def test_one_reminder_for_long_outage(session_factory, cfg):
+    cfg.reminder_after_minutes = 60
+    fake, api_id = FakeApi(), add_api(session_factory)
+    fake.mode = "error500"
+    check(api_id, fake, cfg, session_factory)          # DOWN alert
+    check(api_id, fake, cfg, session_factory)          # still down, too early for a reminder
+    assert [a[0] for a in alerts(session_factory)] == ["DOWN"]
+
+    _age_incident(session_factory, 61)
+    check(api_id, fake, cfg, session_factory)          # reminder
+    check(api_id, fake, cfg, session_factory)          # no second reminder
+    fake.mode = "ok"
+    check(api_id, fake, cfg, session_factory)          # recovery
+    assert [a[0] for a in alerts(session_factory)] == ["DOWN", "REMINDER", "RECOVERY"]
+    with session_factory() as s:
+        reminder = s.query(AlertLog).filter_by(alert_type="REMINDER").one()
+        assert reminder.subject == "Reminder: API Still Down - Payments API"
+        assert "STILL DOWN" in reminder.body and "so far" in reminder.body
+        assert s.query(Incident).one().reminder_sent_at is not None
+
+
+def test_no_reminder_when_turned_off(session_factory, cfg):
+    cfg.reminder_after_minutes = 0
+    fake, api_id = FakeApi(), add_api(session_factory)
+    fake.mode = "timeout"
+    check(api_id, fake, cfg, session_factory)
+    _age_incident(session_factory, 500)
+    check(api_id, fake, cfg, session_factory)
+    assert [a[0] for a in alerts(session_factory)] == ["DOWN"]
+
+
+def test_second_outage_gets_its_own_reminder(session_factory, cfg):
+    cfg.reminder_after_minutes = 30
+    fake, api_id = FakeApi(), add_api(session_factory)
+    for _ in range(2):
+        fake.mode = "error500"
+        check(api_id, fake, cfg, session_factory)
+        with session_factory() as s:  # age only the open incident
+            from datetime import timedelta
+            inc = s.query(Incident).filter(Incident.resolved_at.is_(None)).one()
+            inc.detected_at -= timedelta(minutes=31)
+            s.commit()
+        check(api_id, fake, cfg, session_factory)
+        fake.mode = "ok"
+        check(api_id, fake, cfg, session_factory)
+    assert [a[0] for a in alerts(session_factory)] == ["DOWN", "REMINDER", "RECOVERY"] * 2

@@ -93,6 +93,7 @@ class Incident(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime)  # first failed check
     detected_at: Mapped[datetime] = mapped_column(DateTime)  # Nth failed check -> declared DOWN
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    reminder_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
 

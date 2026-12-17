@@ -75,6 +75,24 @@ def build_recovery_email(api: MonitoredApi, incident: Incident) -> EmailContent:
     return EmailContent(f"API Recovered - {_api_title(api)}", body)
 
 
+def build_reminder_email(api: MonitoredApi, incident: Incident, now: datetime | None = None) -> EmailContent:
+    now = now or utcnow()
+    code = api.last_status_code
+    body = "\n".join([
+        f"API: {api.url}",
+        f"Name: {api.name}",
+        "Status: STILL DOWN",
+        f"HTTP Status Code: {code if code is not None else 'No response'}",
+        f"Latest error: {api.last_error or status_phrase(code) or 'Unknown error'}",
+        f"Down since: {fmt_local(incident.started_at, '%I:%M:%S %p, %d-%b-%Y')}",
+        f"First alert sent: {fmt_local(incident.detected_at, '%I:%M:%S %p, %d-%b-%Y')}",
+        f"Down for: {format_duration(now - incident.started_at)} so far",
+        "",
+        "This is a one-time reminder. You will get a recovery email when the API is back up.",
+    ])
+    return EmailContent(f"Reminder: API Still Down - {_api_title(api)}", body)
+
+
 # ---------------------------------------------------------------- delivery
 def _build_message(content: EmailContent, cfg: Settings, recipients: list[str]) -> EmailMessage:
     msg = EmailMessage()
@@ -148,7 +166,8 @@ def _log_entry(session, api, incident, alert_type, content, recipients, channel,
 async def send_alert(
     session: Session, api: MonitoredApi, incident: Incident, alert_type: str, cfg: Settings = settings
 ) -> AlertLog:
-    content = build_down_email(api, incident) if alert_type == "DOWN" else build_recovery_email(api, incident)
+    builders = {"DOWN": build_down_email, "RECOVERY": build_recovery_email, "REMINDER": build_reminder_email}
+    content = builders[alert_type](api, incident)
     recipients = api.recipient_list or cfg.alert_to  # per-API list, else ALERT_TO
     channel, ok, error = await asyncio.to_thread(deliver, content, cfg, recipients)
     entry = _log_entry(session, api, incident, alert_type, content, ", ".join(recipients), channel, ok, error)

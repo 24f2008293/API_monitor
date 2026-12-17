@@ -29,9 +29,10 @@
 <h2>Incidents</h2>
 {% if incidents %}
 <table>
-  <tr><th>Started</th><th>Detected (alert sent)</th><th>Recovered</th><th>Downtime</th><th>Cause</th></tr>
+  <tr><th>Started</th><th>Detected (alert sent)</th><th>Reminder</th><th>Recovered</th><th>Downtime</th><th>Cause</th></tr>
   {% for i in incidents %}
   <tr><td>{{ i.started_at | local }}</td><td>{{ i.detected_at | local }}</td>
+      <td class="muted">{{ i.reminder_sent_at | local if i.reminder_sent_at else "—" }}</td>
       <td>{{ i.resolved_at | local if i.resolved_at else "still down" }}</td>
       <td>{{ ((i.resolved_at or now) - i.started_at) | duration }}</td>
       <td>{{ i.status_code or "" }} {{ i.error or "" }}</td></tr>

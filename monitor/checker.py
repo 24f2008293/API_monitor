@@ -20,7 +20,9 @@ from .alerts import send_alert
 from .config import Settings, settings
 from .db import SessionLocal
 from .models import Check, Incident, MonitoredApi
-from .status_logic import Event, Result, check_json_field, classify_check, next_state, should_retry
+from .status_logic import (
+    Event, Result, check_json_field, classify_check, next_state, should_retry, should_send_reminder,
+)
 from .timeutil import utcnow
 
 log = logging.getLogger("monitor.checker")
@@ -161,6 +163,15 @@ async def run_check(
                     if verdict.result != Result.DOWN:
                         api.first_failure_at = None
                     session.commit()
+                    if api.alert_state == "DOWN" and cfg.reminder_after_minutes > 0:
+                        incident = _open_incident(session, api.id)
+                        if incident is not None and should_send_reminder(
+                            api.alert_state, incident.detected_at, incident.reminder_sent_at, now,
+                            cfg.reminder_after_minutes,
+                        ):
+                            incident.reminder_sent_at = now
+                            session.commit()
+                            await send_alert(session, api, incident, "REMINDER", cfg)
 
                 if manual or not should_retry(api.alert_state, verdict.result, attempt, cfg.failure_threshold):
                     break

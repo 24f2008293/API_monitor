@@ -37,6 +37,9 @@ class Settings:
     min_interval_seconds: int = int(os.getenv("MIN_INTERVAL_SECONDS", "10"))
     failure_threshold: int = int(os.getenv("FAILURE_THRESHOLD", "3"))
     retry_delay_seconds: float = float(os.getenv("RETRY_DELAY_SECONDS", "5"))
+    # one reminder email if an API is still DOWN this many minutes after the
+    # first alert; 0 turns reminders off
+    reminder_after_minutes: int = int(os.getenv("REMINDER_AFTER_MINUTES", "0"))
     scheduler_enabled: bool = _bool("SCHEDULER_ENABLED", True)
 
     # email

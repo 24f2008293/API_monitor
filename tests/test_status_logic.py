@@ -1,8 +1,10 @@
 """Unit tests for the status rules and alert rules (pure functions)."""
+from datetime import datetime, timedelta
+
 import pytest
 
 from monitor.status_logic import (
-    Event, Result, check_json_field, classify_check, next_state, should_retry,
+    Event, Result, check_json_field, classify_check, next_state, should_retry, should_send_reminder,
 )
 
 
@@ -147,3 +149,23 @@ class TestJsonField:
 
     def test_no_field_configured(self):
         assert check_json_field("anything", None) is None
+
+
+T0 = datetime(2026, 12, 17, 10, 0)
+
+
+class TestReminderRule:
+    def test_sent_after_the_delay(self):
+        assert should_send_reminder("DOWN", T0, None, T0 + timedelta(minutes=60), 60)
+
+    def test_not_before_the_delay(self):
+        assert not should_send_reminder("DOWN", T0, None, T0 + timedelta(minutes=59), 60)
+
+    def test_only_once_per_outage(self):
+        assert not should_send_reminder("DOWN", T0, T0 + timedelta(hours=1), T0 + timedelta(hours=3), 60)
+
+    def test_off_when_minutes_is_zero(self):
+        assert not should_send_reminder("DOWN", T0, None, T0 + timedelta(days=1), 0)
+
+    def test_not_when_api_is_up(self):
+        assert not should_send_reminder("UP", T0, None, T0 + timedelta(hours=2), 60)

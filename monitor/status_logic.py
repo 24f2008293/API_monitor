@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from enum import Enum
 from http import HTTPStatus
 
@@ -105,6 +106,23 @@ def should_retry(alert_state: str, result: Result, attempt: int, threshold: int)
     attempt is 1-based.
     """
     return result == Result.DOWN and alert_state == "UP" and attempt < threshold
+
+
+def should_send_reminder(
+    alert_state: str,
+    detected_at: datetime | None,
+    reminder_sent_at: datetime | None,
+    now: datetime,
+    reminder_after_minutes: int,
+) -> bool:
+    """One reminder per outage: the API is still DOWN, reminders are turned on
+    (minutes > 0), none has been sent for this incident yet, and at least
+    reminder_after_minutes have passed since the DOWN alert."""
+    if reminder_after_minutes <= 0 or alert_state != "DOWN":
+        return False
+    if detected_at is None or reminder_sent_at is not None:
+        return False
+    return now - detected_at >= timedelta(minutes=reminder_after_minutes)
 
 
 def check_json_field(body: str, field_path: str | None) -> str | None:
