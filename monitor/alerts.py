@@ -76,21 +76,23 @@ def build_recovery_email(api: MonitoredApi, incident: Incident) -> EmailContent:
 
 
 # ---------------------------------------------------------------- delivery
-def _build_message(content: EmailContent, cfg: Settings) -> EmailMessage:
+def _build_message(content: EmailContent, cfg: Settings, recipients: list[str]) -> EmailMessage:
     msg = EmailMessage()
     msg["Subject"] = content.subject
     msg["From"] = cfg.alert_from
-    msg["To"] = ", ".join(cfg.alert_to)
+    msg["To"] = ", ".join(recipients)
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain="api-monitor.local")
     msg.set_content(content.body)
     return msg
 
 
-def deliver(content: EmailContent, cfg: Settings = settings) -> tuple[str, bool, str | None]:
+def deliver(
+    content: EmailContent, cfg: Settings = settings, recipients: list[str] | None = None
+) -> tuple[str, bool, str | None]:
     """Send one email. Blocking - call it through asyncio.to_thread.
-    Returns (channel, success, error_message)."""
-    msg = _build_message(content, cfg)
+    recipients defaults to ALERT_TO. Returns (channel, success, error_message)."""
+    msg = _build_message(content, cfg, recipients or cfg.alert_to)
     if cfg.email_mode == "smtp":
         try:
             with smtplib.SMTP(cfg.smtp_host, cfg.smtp_port, timeout=20) as smtp:
@@ -131,7 +133,7 @@ async def deliver_webhook(content: EmailContent, url: str) -> tuple[bool, str | 
 
 def _log_entry(session, api, incident, alert_type, content, recipients, channel, ok, error) -> AlertLog:
     entry = AlertLog(
-        api_id=api.id, incident_id=incident.id, alert_type=alert_type, recipients=recipients,
+        api_id=api.id if api else None, incident_id=incident.id if incident else None, alert_type=alert_type, recipients=recipients,
         subject=content.subject, body=content.body, channel=channel, success=ok, error=error,
     )
     session.add(entry)
@@ -153,3 +155,24 @@ async def send_alert(
         w_ok, w_error = await deliver_webhook(content, cfg.webhook_url)
         _log_entry(session, api, incident, alert_type, content, "webhook", "webhook", w_ok, w_error)
     return entry
+
+
+def build_test_email(cfg: Settings = settings) -> EmailContent:
+    body = "\n".join([
+        "This is a test email from the API Monitoring Tool.",
+        "",
+        "If you can read this, alert emails are configured correctly.",
+        f"Mode: {cfg.email_mode}",
+        f"SMTP server: {cfg.smtp_host}:{cfg.smtp_port}" if cfg.email_mode == "smtp" else f"Outbox folder: {cfg.outbox_dir}",
+        f"From: {cfg.alert_from}",
+        f"Sent at: {fmt_local(utcnow(), '%I:%M:%S %p, %d-%b-%Y')}",
+    ])
+    return EmailContent("Test email from API Monitor", body)
+
+
+async def send_test_email(session: Session, cfg: Settings = settings) -> AlertLog:
+    """Send a test email to ALERT_TO and record it in the alert log, so the
+    email settings can be checked without breaking an API."""
+    content = build_test_email(cfg)
+    channel, ok, error = await asyncio.to_thread(deliver, content, cfg)
+    return _log_entry(session, None, None, "TEST", content, ", ".join(cfg.alert_to), channel, ok, error)

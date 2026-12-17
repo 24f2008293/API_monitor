@@ -16,6 +16,9 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(db_module.SessionLocal, "kw", {**db_module.SessionLocal.kw, "bind": engine})
     from monitor import main
     monkeypatch.setattr(main.sched, "schedule_api", lambda api, **kw: None)
+    from monitor.config import settings
+    monkeypatch.setattr(settings, "email_mode", "file")
+    monkeypatch.setattr(settings, "outbox_dir", str(tmp_path / "outbox"))
     with TestClient(main.app) as c:
         yield c
 
@@ -84,3 +87,11 @@ def test_dummy_api_failure_switch(tmp_path, monkeypatch):
         assert c.post("/admin/mode", json={"api": "payments", "mode": "bogus"}).status_code == 400
         c.post("/admin/reset")
         assert c.get("/api/payments").status_code == 200
+
+
+def test_send_test_email_button(client, tmp_path):
+    login(client)
+    r = client.post("/alerts/test")
+    assert "Test email sent via file" in r.text
+    assert ">TEST<" in r.text  # shows up in the alert log
+    assert len(list((tmp_path / "outbox").glob("*.eml"))) == 1

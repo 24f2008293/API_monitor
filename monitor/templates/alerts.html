@@ -4,12 +4,16 @@
 <h1>Alert log</h1>
 <p class="muted">Every alert the system attempted to send. Email mode: <b>{{ email_mode }}</b>
   {% if email_mode == "file" %}(emails are written as .eml files in the outbox folder){% endif %}.</p>
+<form method="post" action="/alerts/test" style="margin-bottom:16px">
+  <button class="btn primary" type="submit">Send test email</button>
+  <span class="muted">Sends one email to the default recipients to check the email settings.</span>
+</form>
 <table>
   <tr><th>Sent</th><th>Type</th><th>API</th><th>Subject</th><th>To</th><th>Delivery</th><th></th></tr>
   {% for a in alerts %}
   <tr>
     <td>{{ a.sent_at | local }}</td>
-    <td><span class="badge {{ 'DOWN' if a.alert_type == 'DOWN' else 'RECOVERY' }}">{{ a.alert_type }}</span></td>
+    <td><span class="badge {{ a.alert_type }}">{{ a.alert_type }}</span></td>
     <td>{{ a.api.name if a.api else "—" }}</td>
     <td>{{ a.subject }}</td>
     <td class="muted">{{ a.recipients }}</td>

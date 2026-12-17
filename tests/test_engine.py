@@ -205,3 +205,23 @@ def test_webhook_alert_logged(session_factory, cfg, monkeypatch):
     assert sent == [("https://hooks.example.com/abc", "API Failure Alert - Payments API")]
     with session_factory() as s:
         assert sorted(a.channel for a in s.query(AlertLog)) == ["file", "webhook"]
+
+
+def test_send_test_email_is_logged(session_factory, cfg):
+    from monitor.alerts import send_test_email
+
+    with session_factory() as s:
+        entry = asyncio.run(send_test_email(s, cfg))
+        assert entry.success and entry.alert_type == "TEST" and entry.api_id is None
+        assert entry.recipients == "dev@example.com"
+    files = list(Path(cfg.outbox_dir).glob("*.eml"))
+    assert len(files) == 1 and "Subject: Test email from API Monitor" in files[0].read_text()
+
+
+def test_failed_test_email_reports_error(session_factory, cfg):
+    from monitor.alerts import send_test_email
+
+    cfg.email_mode, cfg.smtp_host, cfg.smtp_port = "smtp", "127.0.0.1", 1  # nothing listens on port 1
+    with session_factory() as s:
+        entry = asyncio.run(send_test_email(s, cfg))
+    assert not entry.success and entry.channel == "smtp" and entry.error

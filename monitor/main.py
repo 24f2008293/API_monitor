@@ -21,6 +21,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import scheduler as sched
 from .auth import LoginRequired, authenticate, ensure_admin_user, require_login
+from .alerts import send_test_email
 from .checker import run_check
 from .config import settings
 from .db import SessionLocal, init_db
@@ -340,3 +341,14 @@ def reports_csv(start: str | None = None, end: str | None = None, period: str = 
 def alerts_page(request: Request, user=Depends(require_login), db=Depends(get_db)):
     alerts = db.scalars(select(AlertLog).order_by(AlertLog.id.desc()).limit(300)).all()
     return render(request, "alerts.html", alerts=alerts, email_mode=settings.email_mode)
+
+
+@app.post("/alerts/test")
+async def test_email(request: Request, user=Depends(require_login), db=Depends(get_db)):
+    entry = await send_test_email(db)
+    if entry.success:
+        where = "the outbox folder" if entry.channel == "file" else entry.recipients
+        flash(request, f"Test email sent via {entry.channel} to {where}.")
+    else:
+        flash(request, f"Test email FAILED via {entry.channel}: {entry.error}", "error")
+    return redirect("/alerts")
