@@ -61,6 +61,7 @@ erDiagram
         bool enabled
         text headers_json "optional"
         string expected_json_field "optional"
+        text alert_emails "optional, overrides ALERT_TO"
         string last_result "UP/SLOW/DOWN/UNKNOWN"
         string alert_state "UP/DOWN (declared)"
         int consecutive_failures
@@ -86,6 +87,7 @@ erDiagram
         datetime started_at "first failed check"
         datetime detected_at "Nth failure, alert sent"
         datetime resolved_at "null while down"
+        datetime reminder_sent_at "null until reminder sent"
         int status_code
         text error
     }
@@ -93,7 +95,7 @@ erDiagram
         int id PK
         int api_id FK
         int incident_id FK
-        string alert_type "DOWN/RECOVERY"
+        string alert_type "DOWN/RECOVERY/REMINDER/TEST"
         datetime sent_at
         text recipients
         string subject
@@ -124,6 +126,10 @@ All timestamps are stored in UTC and converted to `APP_TIMEZONE` (Asia/Kolkata) 
 | **Incidents table** | Downtime is measured from the *first* failed check to the first success. Reports clip each incident to the day or week, and an open incident counts up to "now". |
 | **Email via SMTP, or `.eml` files** | `EMAIL_MODE=file` lets development and the demo run without an email account. Every attempt, including failures (for example a wrong SMTP password), is logged in `alert_logs`. |
 | **Blocking SMTP in a thread** | `asyncio.to_thread` keeps a slow mail server from stalling the checks. |
+| **Per-API recipients** | An optional `alert_emails` column. Alerts for that API go to its own list; otherwise they go to `ALERT_TO`. Addresses are validated and de-duplicated on save. |
+| **One reminder per outage** | `REMINDER_AFTER_MINUTES` (0 = off). `incidents.reminder_sent_at` makes sure each outage gets at most one reminder, so the team isn't spammed. The rule is the pure function `should_send_reminder()`. |
+| **Test email button** | Checks the email settings without breaking an API. It's logged in `alert_logs` with type TEST. |
+| **Automatic column upgrades** | `create_all()` never changes existing tables, so `add_missing_columns()` adds new nullable columns with `ALTER TABLE`. An existing `monitor.db` keeps its data. |
 | **Failure modes in a JSON file** | Behaviour changes at runtime from `/admin`, a CLI or HTTP, with no code change or restart. "Offline" aborts the connection mid-response, so the client sees a real connection error. |
 | **Safe requests only** | The form allows GET/HEAD/OPTIONS/POST, defaults to GET, and warns to use health-check endpoints. The dummy endpoints never create orders or payments. |
 | **Security** | Secrets live only in the git-ignored `.env`. Passwords are stored as PBKDF2-SHA256 hashes with a salt. Sessions use a signed cookie (SameSite=Lax), every page needs login, and open redirects after login are blocked. |
@@ -143,7 +149,7 @@ All timestamps are stored in UTC and converted to `APP_TIMEZONE` (Asia/Kolkata) 
 |---|---|---|
 | UP | DOWN, failures < 3 | count + 1, retry in 5 s, dashboard shows FAILING |
 | UP | DOWN, failures = 3 | → **DOWN**, incident opened, **1 failure email** |
-| DOWN | DOWN | count + 1, nothing sent |
+| DOWN | DOWN | count + 1, nothing sent (except **one reminder** after `REMINDER_AFTER_MINUTES`, if turned on) |
 | DOWN | UP / SLOW | → **UP**, incident closed, **1 recovery email with downtime** |
 | UP | UP / SLOW | count reset to 0 |
 
@@ -152,4 +158,4 @@ All timestamps are stored in UTC and converted to `APP_TIMEZONE` (Asia/Kolkata) 
 - Postgres plus Alembic migrations for production use.
 - Multiple users with roles, and per-API recipient lists.
 - Retention job to summarise old checks.
-- Deduplicated reminder emails for long outages, for example every hour.
+- Repeating reminders (every N hours) for very long outages.

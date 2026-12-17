@@ -20,7 +20,7 @@ api-monitor/
 │   └── templates/, static/  HTML pages, Chart.js
 ├── scripts/simulate.py      break/restore a dummy API from the command line
 ├── scripts/seed_dummy_apis.py  register all five dummy APIs in one go (optional)
-├── tests/                   78 unit and integration tests
+├── tests/                   100 unit and integration tests
 ├── DESIGN.md                architecture, schema, key decisions
 ├── DEMO.md                  step-by-step demo script
 └── TEST_RESULTS.md          latest test run
@@ -52,10 +52,11 @@ Then edit `.env`. At minimum, change `SECRET_KEY` and `ADMIN_PASSWORD`.
 | `MIN_INTERVAL_SECONDS` | `10` | Lowest interval the form accepts |
 | `FAILURE_THRESHOLD` | `3` | Consecutive failures before DOWN is declared |
 | `RETRY_DELAY_SECONDS` | `5` | Gap between the quick confirmation retries |
+| `REMINDER_AFTER_MINUTES` | `0` (off) | Send one reminder if an API is still DOWN this many minutes after the alert, for example `60` |
 | `EMAIL_MODE` | `file` | `smtp` sends real email; `file` writes `.eml` files to `OUTBOX_DIR` |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USE_TLS` | | SMTP server |
 | `SMTP_USER` / `SMTP_PASSWORD` | | SMTP login (**secret**, only in `.env`) |
-| `ALERT_FROM` / `ALERT_TO` | | Sender and comma-separated recipients |
+| `ALERT_FROM` / `ALERT_TO` | | Sender and default comma-separated recipients. Each API can override them with its own **Alert emails** field |
 | `WEBHOOK_URL` | empty | Optional Slack or Teams incoming webhook |
 | `SECRET_KEY` | | Signs the login cookie (**secret**) |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` / `admin123` | First login, created on first start |
@@ -121,6 +122,13 @@ Note: in `offline` mode the dummy server logs a `ConnectionAbortedError` traceba
 
 The dashboard shows **FAILING (n/3)** when an API has failed but isn't confirmed DOWN yet.
 
+**Optional extras:**
+- **Per-API recipients:** fill in *Alert emails* on the Add/Edit form (for example the payments team for Payments). Leave it empty to use `ALERT_TO`.
+- **Reminder for long outages:** with `REMINDER_AFTER_MINUTES=60`, an API still DOWN an hour after its alert gets **one** reminder email, *Reminder: API Still Down - …*, with how long it has been down.
+- **Send test email:** the button on the **Alert log** page sends one email to `ALERT_TO`, so you can check SMTP without breaking an API.
+
+Upgrading from an older version: new database columns are added automatically on start-up, so your existing `monitor.db` keeps its APIs and history.
+
 ## 6. Reports
 
 The **Reports** page lets you pick an API (or all), a date range, and Daily or Weekly grouping. It shows uptime %, average and maximum response time, number of incidents and total downtime, and **Export CSV** downloads the same rows.
@@ -131,7 +139,7 @@ The **Reports** page lets you pick an API (or all), a date range, and Daily or W
 pytest -v
 ```
 
-78 tests cover the status rules, the alert rules (3-failure threshold, one email per outage, recovery, SLOW not counted as a failure, transient failures), input validation, the engine against a fake HTTP server (including "a slow API does not block others"), report calculations, login protection, CSV export and the failure switch. See `TEST_RESULTS.md`.
+100 tests cover the status rules, the alert rules (3-failure threshold, one email per outage, recovery, SLOW not counted as a failure, transient failures, one reminder per outage), per-API recipients, the test-email button, database upgrade, input validation, the engine against a fake HTTP server (including "a slow API does not block others"), report calculations, login protection, CSV export and the failure switch. See `TEST_RESULTS.md`.
 
 ## 8. API
 
