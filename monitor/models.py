@@ -34,6 +34,9 @@ class MonitoredApi(Base):
     headers_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     expected_json_field: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
+    # optional per-API alert recipients (comma-separated); empty = use ALERT_TO
+    alert_emails: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     # current state (updated after every check)
     last_result: Mapped[str] = mapped_column(String(10), default="UNKNOWN")  # UP / SLOW / DOWN / UNKNOWN
     alert_state: Mapped[str] = mapped_column(String(10), default="UP")  # UP / DOWN (declared)
@@ -49,6 +52,10 @@ class MonitoredApi(Base):
     checks: Mapped[list["Check"]] = relationship(back_populates="api", cascade="all, delete-orphan")
     incidents: Mapped[list["Incident"]] = relationship(back_populates="api", cascade="all, delete-orphan")
     alerts: Mapped[list["AlertLog"]] = relationship(back_populates="api", cascade="all, delete-orphan")
+
+    @property
+    def recipient_list(self) -> list[str]:
+        return [e.strip() for e in (self.alert_emails or "").split(",") if e.strip()]
 
     @property
     def display_status(self) -> str:

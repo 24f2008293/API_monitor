@@ -4,7 +4,8 @@
 {% block content %}
 <h1>{{ api.name }} <span class="badge {{ api.display_status }}">{{ api.display_status }}</span></h1>
 <p class="muted">{{ api.method }} {{ api.url }} · expects {{ api.expected_status }} · timeout {{ api.timeout_seconds }}s ·
-  every {{ api.interval_seconds | duration }} · slow above {{ api.slow_threshold_ms }} ms</p>
+  every {{ api.interval_seconds | duration }} · slow above {{ api.slow_threshold_ms }} ms<br>
+  Alerts go to: {{ api.alert_emails or default_recipients ~ " (default)" }}</p>
 <p>
   <form class="inline" method="post" action="/apis/{{ api.id }}/check"><button class="btn">Check now</button></form>
   <a class="btn" href="/apis/{{ api.id }}/edit">Edit</a>

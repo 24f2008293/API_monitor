@@ -149,8 +149,9 @@ async def send_alert(
     session: Session, api: MonitoredApi, incident: Incident, alert_type: str, cfg: Settings = settings
 ) -> AlertLog:
     content = build_down_email(api, incident) if alert_type == "DOWN" else build_recovery_email(api, incident)
-    channel, ok, error = await asyncio.to_thread(deliver, content, cfg)
-    entry = _log_entry(session, api, incident, alert_type, content, ", ".join(cfg.alert_to), channel, ok, error)
+    recipients = api.recipient_list or cfg.alert_to  # per-API list, else ALERT_TO
+    channel, ok, error = await asyncio.to_thread(deliver, content, cfg, recipients)
+    entry = _log_entry(session, api, incident, alert_type, content, ", ".join(recipients), channel, ok, error)
     if cfg.webhook_url:
         w_ok, w_error = await deliver_webhook(content, cfg.webhook_url)
         _log_entry(session, api, incident, alert_type, content, "webhook", "webhook", w_ok, w_error)

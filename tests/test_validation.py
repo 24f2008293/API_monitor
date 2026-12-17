@@ -64,3 +64,24 @@ def test_headers_must_be_json_object():
     for bad in ["[1,2]", "not json", '{"a": 1}']:
         with pytest.raises(ValidationError):
             make(headers_json=bad)
+
+
+def test_alert_emails_normalised():
+    api = make(alert_emails=" a@x.com;b@y.co.in  A@x.com\nc@z.org ")
+    assert api.alert_emails == "a@x.com, b@y.co.in, c@z.org"
+
+
+def test_alert_emails_optional():
+    assert make(alert_emails="").alert_emails is None
+    assert make().alert_emails is None
+
+
+@pytest.mark.parametrize("bad", ["not-an-email", "a@x.com, b@", "a@@x.com", "a@x"])
+def test_invalid_alert_emails_rejected(bad):
+    with pytest.raises(ValidationError):
+        make(alert_emails=bad)
+
+
+def test_too_many_alert_emails_rejected():
+    with pytest.raises(ValidationError):
+        make(alert_emails=",".join(f"u{i}@x.com" for i in range(21)))

@@ -95,3 +95,13 @@ def test_send_test_email_button(client, tmp_path):
     assert "Test email sent via file" in r.text
     assert ">TEST<" in r.text  # shows up in the alert log
     assert len(list((tmp_path / "outbox").glob("*.eml"))) == 1
+
+
+def test_alert_emails_saved_from_form(client):
+    login(client)
+    client.post("/apis/new", data=form(alert_emails="team@example.com; lead@example.com"))
+    page = client.get("/apis/1/edit").text
+    assert 'value="team@example.com, lead@example.com"' in page
+    assert "Alerts go to: team@example.com, lead@example.com" in client.get("/apis/1").text
+    r = client.post("/apis/1/edit", data=form(alert_emails="oops"))
+    assert "&#39;oops&#39; is not a valid email address" in r.text or "'oops' is not a valid email address" in r.text

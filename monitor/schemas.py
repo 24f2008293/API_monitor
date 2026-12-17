@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -9,6 +10,8 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from .config import settings
 
 ALLOWED_METHODS = ("GET", "HEAD", "OPTIONS", "POST")
+EMAIL_RE = re.compile(r"^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$")
+MAX_RECIPIENTS = 20
 
 
 def normalize_url(raw: str) -> str:
@@ -30,6 +33,7 @@ class ApiIn(BaseModel):
     enabled: bool = True
     headers_json: str | None = None
     expected_json_field: str | None = None
+    alert_emails: str | None = None
 
     @field_validator("name")
     @classmethod
@@ -88,6 +92,25 @@ class ApiIn(BaseModel):
     @classmethod
     def _strip_field(cls, v: str | None) -> str | None:
         return v.strip() or None if v else None
+
+    @field_validator("alert_emails")
+    @classmethod
+    def _valid_emails(cls, v: str | None) -> str | None:
+        """Accept addresses separated by commas, semicolons, spaces or new
+        lines; store them as 'a@x.com, b@y.com' (duplicates removed)."""
+        if v is None or not v.strip():
+            return None
+        emails: list[str] = []
+        for raw in re.split(r"[,;\s]+", v.strip()):
+            if not raw:
+                continue
+            if not EMAIL_RE.match(raw):
+                raise ValueError(f"'{raw}' is not a valid email address")
+            if raw.lower() not in (e.lower() for e in emails):
+                emails.append(raw)
+        if len(emails) > MAX_RECIPIENTS:
+            raise ValueError(f"At most {MAX_RECIPIENTS} alert email addresses")
+        return ", ".join(emails)
 
     @model_validator(mode="after")
     def _timeout_below_interval(self):

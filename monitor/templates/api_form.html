@@ -26,6 +26,10 @@
     <div><label for="slow_threshold_ms">Slow limit (ms)</label>
       <input type="number" id="slow_threshold_ms" name="slow_threshold_ms" value="{{ values.slow_threshold_ms }}" min="1"></div>
   </div>
+  <label for="alert_emails">Alert emails (optional)</label>
+  <input type="text" id="alert_emails" name="alert_emails" value="{{ values.alert_emails or '' }}"
+         placeholder="payments-team@example.com, lead@example.com">
+  <p class="muted" style="margin:4px 0 0">Separate addresses with commas. Leave empty to use the default list: {{ default_recipients }}</p>
   <label><input type="checkbox" name="enabled" {{ "checked" if values.enabled in (True, "on", "true") }}> Enabled</label>
 
   <details style="margin-top:12px" {{ "open" if values.headers_json or values.expected_json_field }}>

@@ -225,3 +225,22 @@ def test_failed_test_email_reports_error(session_factory, cfg):
     with session_factory() as s:
         entry = asyncio.run(send_test_email(s, cfg))
     assert not entry.success and entry.channel == "smtp" and entry.error
+
+
+def test_per_api_recipients_used_for_alerts(session_factory, cfg):
+    fake = FakeApi()
+    api_id = add_api(session_factory, alert_emails="payments-team@example.com, lead@example.com")
+    fake.mode = "error500"
+    check(api_id, fake, cfg, session_factory)
+    with session_factory() as s:
+        assert s.query(AlertLog).one().recipients == "payments-team@example.com, lead@example.com"
+    eml = next(Path(cfg.outbox_dir).glob("*.eml")).read_text()
+    assert "To: payments-team@example.com, lead@example.com" in eml
+
+
+def test_default_recipients_when_api_has_none(session_factory, cfg):
+    fake, api_id = FakeApi(), add_api(session_factory)
+    fake.mode = "error500"
+    check(api_id, fake, cfg, session_factory)
+    with session_factory() as s:
+        assert s.query(AlertLog).one().recipients == "dev@example.com"

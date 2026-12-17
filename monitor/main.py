@@ -37,6 +37,7 @@ for noisy in ("httpx", "apscheduler"):
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 templates.env.filters["local"] = fmt_local
 templates.env.filters["duration"] = format_duration
+templates.env.globals["default_recipients"] = ", ".join(settings.alert_to)
 
 
 @asynccontextmanager
@@ -162,7 +163,7 @@ def _form_defaults() -> dict:
         "timeout_seconds": settings.default_timeout_seconds,
         "interval_seconds": settings.default_interval_seconds,
         "slow_threshold_ms": settings.default_slow_threshold_ms,
-        "enabled": True, "headers_json": "", "expected_json_field": "",
+        "enabled": True, "headers_json": "", "expected_json_field": "", "alert_emails": "",
     }
 
 
@@ -210,6 +211,7 @@ def edit_api_form(api_id: int, request: Request, user=Depends(require_login), db
     values = {k: getattr(api, k) for k in _form_defaults()}
     values["headers_json"] = api.headers_json or ""
     values["expected_json_field"] = api.expected_json_field or ""
+    values["alert_emails"] = api.alert_emails or ""
     return render(request, "api_form.html", values=values, errors=[], api=api, methods=ALLOWED_METHODS)
 
 
